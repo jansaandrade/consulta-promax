@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>De/Para: Fornecedor ⇄ Promax</title>
+    
+    <!-- Evita piscada de tela (FOUC) ao aplicar o tema escuro salvo -->
+    <script>
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- PapaParse para leitura rápida e segura de CSV no navegador -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Barra de rolagem personalizada */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Estado ativo ao arrastar arquivo */
+        .drag-active {
+            border-color: #2563eb !important;
+            background-color: #eff6ff !important;
+        }
+        .dark .drag-active {
+            border-color: #60a5fa !important;
+            background-color: rgba(30, 58, 138, 0.25) !important;
+        }
+
+        /* Animações suaves */
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-pulse {
+            animation: cardPulse 0.25s ease-out;
+        }
+
+        @keyframes cardPulse {
+            0% { transform: scale(0.985); }
+            50% { transform: scale(1.01); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-brand-50 via-slate-50 to-indigo-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col items-center py-8 sm:py-10 px-4 sm:px-6 lg:px-8 transition-colors duration-300">
+
+    <!-- Cabeçalho com Alternador de Tema -->
+    <header class="w-full max-w-5xl mx-auto mb-8 text-center relative">
+        <div class="absolute right-0 top-0 sm:top-2">
+            <button id="themeToggle" type="button" class="p-2.5 rounded-full bg-white/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+                <!-- Ícone de Sol (Modo Escuro ativo) -->
+                <svg id="themeToggleLightIcon" class="hidden w-5 h-5 text-amber-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4.22 4.22a1 1 0 011.415 0l.708.708a1 1 0 01-1.414 1.414l-.708-.708a1 1 0 010-1.414zM16 10a1 1 0 011 1h1a1 1 0 110-2h-1a1 1 0 01-1 1zm-4.22 4.22a1 1 0 010 1.415l-.708.708a1 1 0 01-1.414-1.414l.708-.708a1 1 0 011.414 0zM10 16a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zm-4.22-4.22a1 1 0 010-1.415l-.708-.708a1 1 0 01-1.414 1.414l.708.708a1 1 0 011.414 0zM4 10a1 1 0 01-1-1H2a1 1 0 110 2h1a1 1 0 011-1zm4.22-4.22a1 1 0 011.415 0l.708-.708a1 1 0 01-1.414-1.414l-.708.708a1 1 0 010 1.414zM10 4a6 6 0 100 12 6 6 0 000-12z"></path>
+                </svg>
+                <!-- Ícone de Lua (Modo Claro ativo) -->
+                <svg id="themeToggleDarkIcon" class="hidden w-5 h-5 text-slate-700" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path>
+                </svg>
+            </button>
+        </div>
+        
+        <div class="inline-flex items-center justify-center p-3 bg-brand-100 dark:bg-slate-800 rounded-full mb-4 text-brand-600 dark:text-brand-400 shadow-sm border border-brand-200 dark:border-slate-700 transition-colors">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+            </svg>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight transition-colors">Consultor de Códigos de Produtos</h1>
+        <p class="mt-2 text-slate-600 dark:text-slate-400 text-base sm:text-lg transition-colors">Relação bidirecional entre Fornecedor e Sistema Promax</p>
+    </header>
+
+    <!-- Área de Notificações (Substitui alert()) -->
+    <div id="notificationArea" class="w-full max-w-5xl mx-auto mb-4 hidden">
+        <div id="notificationMsg" class="p-4 rounded-xl flex items-center justify-between shadow-sm border">
+            <!-- Conteúdo injetado via JS -->
+        </div>
+    </div>
+
+    <!-- Container Principal -->
+    <main class="w-full max-w-5xl mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-700 overflow-hidden fade-in transition-colors duration-300">
+        
+        <!-- Etapa 1: Importação do CSV -->
+        <div id="uploadSection" class="p-6 sm:p-10 flex flex-col items-center justify-center min-h-[400px]">
+            <div id="dropZone" class="w-full max-w-2xl border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-8 sm:p-12 text-center transition-colors duration-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50 relative group">
+                
+                <input type="file" id="fileInput" accept=".csv,text/csv" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                
+                <svg class="mx-auto h-16 w-16 text-slate-400 dark:text-slate-500 group-hover:text-brand-500 dark:group-hover:text-brand-400 transition-colors" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                
+                <h3 class="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100 transition-colors">Arraste e solte o arquivo CSV aqui</h3>
+                <p class="mt-2 text-sm text-slate-500 dark:text-slate-400 transition-colors">ou clique para selecionar sua planilha (ex: "Produtos x Promax.csv")</p>
+                
+                <div class="mt-6 flex flex-wrap items-center justify-center text-xs text-slate-500 dark:text-slate-400 gap-4 transition-colors">
+                    <span class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-700/60 px-3 py-1.5 rounded-full">
+                        <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Salvo automaticamente no navegador
+                    </span>
+                    <span class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-700/60 px-3 py-1.5 rounded-full">
+                        <svg class="w-4 h-4 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                        Detecção automática de colunas
+                    </span>
+                </div>
+            </div>
+            
+            <!-- Indicador de Carregamento -->
+            <div id="loadingIndicator" class="hidden mt-6 flex flex-col items-center">
+                <svg class="animate-spin h-8 w-8 text-brand-600 dark:text-brand-400 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-slate-600 dark:text-slate-400 text-sm font-medium">Processando e salvando dados...</span>
+            </div>
+        </div>
+
+        <!-- Etapa 2: Consulta e Visualização -->
+        <div id="dataSection" class="hidden flex-col h-[760px] max-h-[85vh]">
+            
+            <!-- Barra de Ferramentas: Busca e Ações -->
+            <div class="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex flex-col sm:flex-row justify-between items-center gap-4 shrink-0 transition-colors">
+                
+                <div class="relative w-full sm:w-96">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <svg class="h-5 w-5 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <input type="text" id="searchInput" 
+                        class="block w-full pl-10 pr-10 py-2.5 border border-slate-300 dark:border-slate-600 rounded-xl leading-5 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-brand-500 dark:focus:ring-brand-400 focus:border-brand-500 dark:focus:border-brand-400 sm:text-sm transition-colors shadow-sm" 
+                        placeholder="Busque por cód. Fornecedor, Promax ou produto...">
+                    
+                    <button id="clearSearchBtn" type="button" class="absolute inset-y-0 right-0 pr-3 flex items-center hidden text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors" title="Limpar busca">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3 sm:gap-4 text-sm w-full sm:w-auto justify-between sm:justify-end">
+                    <span class="text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700/70 px-3.5 py-1.5 rounded-full transition-colors">
+                        <span id="recordCount" class="font-semibold text-slate-900 dark:text-white">0</span> itens
+                    </span>
+                    <button id="resetBtn" type="button" class="px-3.5 py-2 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800/60 font-medium flex items-center gap-1.5 transition-colors" title="Carregar outra planilha CSV só neste navegador">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        Trocar planilha
+                    </button>
+                </div>
+            </div>
+
+            <!-- Área de Conteúdo (Card Principal + Menu de Resultados) -->
+            <div class="flex-1 flex flex-col p-4 sm:p-6 overflow-hidden bg-slate-50/60 dark:bg-slate-900/40 transition-colors">
+                
+                <!-- Card de Destaque Visual (Fornecedor <-> Descrição <-> Promax) -->
+                <div id="mainCardContainer" class="hidden mb-5 p-6 sm:p-8 bg-gradient-to-r from-brand-600 via-brand-700 to-indigo-800 dark:from-slate-800 dark:via-brand-900/90 dark:to-slate-900 rounded-2xl shadow-lg dark:shadow-slate-950/60 text-white relative overflow-hidden shrink-0 border border-brand-500/30 dark:border-slate-700">
+                    <!-- Brilhos decorativos -->
+                    <div class="absolute top-0 right-0 -mt-12 -mr-12 w-44 h-44 bg-white opacity-10 rounded-full blur-2xl pointer-events-none"></div>
+                    <div class="absolute bottom-0 left-0 -mb-12 -ml-12 w-36 h-36 bg-brand-300 opacity-15 rounded-full blur-xl pointer-events-none"></div>
+                    
+                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6 relative z-10 w-full">
+                        
+                        <!-- Lado Esquerdo: Código do Fornecedor -->
+                        <div class="text-center w-full sm:w-1/3 flex flex-col items-center justify-center bg-white/10 dark:bg-white/5 p-4 sm:p-5 rounded-xl backdrop-blur-sm border border-white/20 dark:border-white/10 shadow-inner">
+                            <span class="text-brand-100 dark:text-brand-300 text-xs uppercase tracking-wider font-semibold mb-1.5">Cód. Fornecedor</span>
+                            <div class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white drop-shadow-sm break-all" id="cardSupplier">-</div>
+                        </div>
+
+                        <!-- Centro: Descrição do Produto -->
+                        <div class="text-center w-full sm:w-1/3 flex flex-col items-center justify-center px-2">
+                            <div class="items-center justify-center w-full gap-2 mb-2 text-brand-200/70 hidden sm:flex">
+                                <span class="h-px w-8 bg-brand-200/40"></span>
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                                <span class="h-px w-8 bg-brand-200/40"></span>
+                            </div>
+                            <span class="text-brand-200 text-[11px] uppercase tracking-wider font-semibold mb-1 block sm:hidden">Descrição do Produto</span>
+                            <div class="text-base sm:text-lg lg:text-xl font-semibold leading-snug text-white drop-shadow-sm text-center" id="cardDesc">-</div>
+                        </div>
+
+                        <!-- Lado Direito: Código Promax -->
+                        <div class="text-center w-full sm:w-1/3 flex flex-col items-center justify-center bg-white/10 dark:bg-white/5 p-4 sm:p-5 rounded-xl backdrop-blur-sm border border-white/20 dark:border-white/10 shadow-inner">
+                            <span class="text-brand-100 dark:text-brand-300 text-xs uppercase tracking-wider font-semibold mb-1.5">Cód. Promax</span>
+                            <div class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white drop-shadow-sm break-all" id="cardPromax">-</div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Menu Pequeno de Resultados / Variações -->
+                <div class="flex-1 overflow-hidden flex flex-col bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative transition-colors">
+                    <div class="px-4 py-3 bg-slate-100 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider sticky top-0 z-10 flex items-center justify-between transition-colors">
+                        <span>Outros Resultados / Lista Rápida</span>
+                        <span class="text-[11px] font-normal normal-case text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 px-2.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-600">Clique para substituir no painel acima</span>
+                    </div>
+                    
+                    <ul id="resultsList" class="flex-1 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-slate-700/60 m-0 p-0">
+                        <!-- Itens renderizados via JS -->
+                    </ul>
+                    
+                    <!-- Estado Vazio na Busca -->
+                    <div id="emptyState" class="hidden flex-col items-center justify-center p-10 text-center h-full absolute inset-0 bg-white dark:bg-slate-800 z-20 mt-10 transition-colors">
+                        <svg class="w-14 h-14 text-slate-300 dark:text-slate-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <h4 class="text-base font-semibold text-slate-900 dark:text-slate-100">Nenhum produto encontrado</h4>
+                        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Verifique o código digitado ou tente outro termo.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Estado da Aplicação
+        let productData = [];
+        let filteredData = [];
+        let selectedIndex = 0;
+        const STORAGE_KEY = 'promax_csv_data';
+
+        // Referências do DOM
+        const uploadSection = document.getElementById('uploadSection');
+        const dataSection = document.getElementById('dataSection');
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        const resultsList = document.getElementById('resultsList');
+        const mainCardContainer = document.getElementById('mainCardContainer');
+        const cardPromax = document.getElementById('cardPromax');
+        const cardSupplier = document.getElementById('cardSupplier');
+        const cardDesc = document.getElementById('cardDesc');
+        const recordCount = document.getElementById('recordCount');
+        const emptyState = document.getElementById('emptyState');
+        const resetBtn = document.getElementById('resetBtn');
+        const notificationArea = document.getElementById('notificationArea');
+        const notificationMsg = document.getElementById('notificationMsg');
+        
+        // Elementos de Tema
+        const themeToggleBtn = document.getElementById('themeToggle');
+        const themeToggleLightIcon = document.getElementById('themeToggleLightIcon');
+        const themeToggleDarkIcon = document.getElementById('themeToggleDarkIcon');
+
+        // Inicialização
+        function init() {
+            setupTheme();
+            loadServerData();
+
+            // Eventos de Drag & Drop
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, preventDefaults, false);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.add('drag-active'), false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.remove('drag-active'), false);
+            });
+
+            dropZone.addEventListener('drop', handleDrop, false);
+            fileInput.addEventListener('change', handleFileSelect, false);
+            
+            // Interações de busca e controle
+            searchInput.addEventListener('input', handleSearch);
+            clearSearchBtn.addEventListener('click', clearSearch);
+            resetBtn.addEventListener('click', resetApp);
+            
+            // Delegação de clique nos itens do menu de resultados
+            resultsList.addEventListener('click', (e) => {
+                const li = e.target.closest('li.result-item');
+                if (li) {
+                    const index = parseInt(li.getAttribute('data-index'), 10);
+                    if (!isNaN(index)) {
+                        selectItem(index);
+                    }
+                }
+            });
+        }
+
+        // Configuração e alternância de Tema Claro / Escuro
+        function setupTheme() {
+            if (!themeToggleBtn || !themeToggleLightIcon || !themeToggleDarkIcon) return;
+
+            if (document.documentElement.classList.contains('dark')) {
+                themeToggleLightIcon.classList.remove('hidden');
+                themeToggleDarkIcon.classList.add('hidden');
+            } else {
+                themeToggleDarkIcon.classList.remove('hidden');
+                themeToggleLightIcon.classList.add('hidden');
+            }
+
+            themeToggleBtn.addEventListener('click', () => {
+                themeToggleLightIcon.classList.toggle('hidden');
+                themeToggleDarkIcon.classList.toggle('hidden');
+
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('theme', 'light');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('theme', 'dark');
+                }
+            });
+        }
+
+        // Carrega a planilha publicada junto com o site (produtos.csv).
+        // Se ela não existir ou falhar, usa o que estiver salvo no navegador.
+        async function loadServerData() {
+            try {
+                const resp = await fetch('produtos.csv', { cache: 'no-cache' });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const buffer = await resp.arrayBuffer();
+                let text;
+                try {
+                    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+                } catch (_) {
+                    text = new TextDecoder('windows-1252').decode(buffer);
+                }
+                parseCSVContent(text, { fromServer: true });
+            } catch (err) {
+                console.warn('produtos.csv não encontrado no site, usando dados locais:', err);
+                loadSavedData();
+            }
+        }
+
+        // Carrega os dados previamente salvos no localStorage
+        function loadSavedData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        productData = parsed;
+                        filteredData = [...productData];
+                        showDataSection();
+                        renderResults('');
+                    }
+                }
+            } catch (err) {
+                console.error('Erro ao ler dados locais:', err);
+                localStorage.removeItem(STORAGE_KEY);
+            }
+        }
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files && files.length > 0) {
+                processFile(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            const files = e.target.files;
+            if (files && files.length > 0) {
+                processFile(files[0]);
+            }
+        }
+
+        // Normaliza texto para comparação de cabeçalhos (remove acentos e coloca em minúsculo)
+        function normalizeHeader(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        // Lê o arquivo CSV tratando codificação UTF-8 e ISO-8859-1 (Windows)
+        function processFile(file) {
+            if (!file.name.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
+                showNotification('Por favor, selecione um arquivo no formato .CSV válido.', 'error');
+                return;
+            }
+
+            hideNotification();
+            loadingIndicator.classList.remove('hidden');
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                let text = event.target.result;
+                // Se houver caracteres corrompidos (\uFFFD), relê usando ISO-8859-1 (padrão Excel/Promax BR)
+                if (text.includes('\uFFFD')) {
+                    const fallbackReader = new FileReader();
+                    fallbackReader.onload = function(ev) {
+                        parseCSVContent(ev.target.result);
+                    };
+                    fallbackReader.onerror = function() {
+                        loadingIndicator.classList.add('hidden');
+                        showNotification('Erro ao ler o arquivo CSV.', 'error');
+                    };
+                    fallbackReader.readAsText(file, 'ISO-8859-1');
+                } else {
+                    parseCSVContent(text);
+                }
+            };
+
+            reader.onerror = function() {
+                loadingIndicator.classList.add('hidden');
+                showNotification('Não foi possível abrir o arquivo selecionado.', 'error');
+            };
+
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        // Analisa e estrutura os dados do CSV com PapaParse
+        function parseCSVContent(csvText, opts = {}) {
+            const fromServer = !!opts.fromServer;
+            Papa.parse(csvText, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    loadingIndicator.classList.add('hidden');
+
+                    if (!results.data || results.data.length === 0) {
+                        showNotification('O arquivo CSV está vazio ou não pôde ser interpretado.', 'error');
+                        return;
+                    }
+
+                    const headers = results.meta.fields || Object.keys(results.data[0]);
+
+                    // Identifica coluna do Código Promax
+                    const promaxCol = headers.find(h => {
+                        const norm = normalizeHeader(h);
+                        return norm.includes('promax') && !norm.includes('descri');
+                    });
+
+                    // Identifica coluna do Código do Fornecedor (ignorando "Nome Fornecedor" ou "Razão Social")
+                    const supplierCol = headers.find(h => {
+                        const norm = normalizeHeader(h);
+                        const isIgnoredName = norm.includes('nome') || norm.includes('razao') || norm.includes('fantasia') || norm.includes('descri');
+                        return (norm.includes('fornecedor') || norm.includes('nota') || norm.includes('fabricante')) && !isIgnoredName;
+                    });
+
+                    // Identifica coluna da Descrição do Produto
+                    const descCol = headers.find(h => {
+                        const norm = normalizeHeader(h);
+                        return norm.includes('descri') || norm.includes('produto');
+                    });
+
+                    if (!promaxCol || !supplierCol) {
+                        showNotification(
+                            'Colunas obrigatórias não encontradas. Certifique-se de que o CSV contém as colunas de código do Promax e código do Fornecedor.',
+                            'error'
+                        );
+                        return;
+                    }
+
+                    // Mapeia e remove duplicatas exatas (mesmo Promax, Fornecedor e Descrição)
+                    const seen = new Set();
+                    const parsedItems = [];
+
+                    results.data.forEach(row => {
+                        const promax = String(row[promaxCol] || '').trim();
+                        const supplier = String(row[supplierCol] || '').trim();
+                        const description = descCol ? String(row[descCol] || '').trim() : 'Sem descrição';
+
+                        if (promax || supplier) {
+                            const uniqueKey = `${promax}|${supplier}|${description}`;
+                            if (!seen.has(uniqueKey)) {
+                                seen.add(uniqueKey);
+                                parsedItems.push({
+                                    promax: promax || '-',
+                                    supplier: supplier || '-',
+                                    description: description || 'Sem descrição'
+                                });
+                            }
+                        }
+                    });
+
+                    if (parsedItems.length === 0) {
+                        showNotification('Nenhum registro válido foi encontrado na planilha.', 'error');
+                        return;
+                    }
+
+                    productData = parsedItems;
+                    filteredData = [...productData];
+
+                    // Persiste no navegador para futuros acessos
+                    // (a planilha do site é carregada em silêncio, sem salvar localmente)
+                    if (fromServer) {
+                        // nada a fazer
+                    } else try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(productData));
+                        showNotification(`${productData.length} produtos importados e salvos localmente com sucesso!`, 'success');
+                    } catch (storageErr) {
+                        console.warn('Limite de armazenamento local atingido:', storageErr);
+                        showNotification(`${productData.length} produtos carregados (arquivo muito grande para cache permanente).`, 'success');
+                    }
+
+                    showDataSection();
+                    renderResults('');
+                },
+                error: function(err) {
+                    loadingIndicator.classList.add('hidden');
+                    showNotification('Falha ao processar o CSV: ' + err.message, 'error');
+                }
+            });
+        }
+
+        // Alterna da tela de upload para a tela de consulta
+        function showDataSection() {
+            uploadSection.classList.add('hidden');
+            dataSection.classList.remove('hidden');
+            dataSection.classList.add('flex');
+            searchInput.focus();
+        }
+
+        // Filtra os produtos em tempo real
+        function handleSearch() {
+            const query = searchInput.value;
+            const trimmed = query.trim().toLowerCase();
+
+            if (trimmed.length > 0) {
+                clearSearchBtn.classList.remove('hidden');
+                filteredData = productData.filter(item =>
+                    item.promax.toLowerCase().includes(trimmed) ||
+                    item.supplier.toLowerCase().includes(trimmed) ||
+                    item.description.toLowerCase().includes(trimmed)
+                );
+            } else {
+                clearSearchBtn.classList.add('hidden');
+                filteredData = [...productData];
+            }
+
+            renderResults(query);
+        }
+
+        // Renderiza o menu de resultados e atualiza o card principal
+        function renderResults(query) {
+            recordCount.textContent = filteredData.length;
+            resultsList.innerHTML = '';
+
+            if (filteredData.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                mainCardContainer.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+            mainCardContainer.classList.remove('hidden');
+
+            // Limita a renderização visual imediata aos primeiros 250 itens para manter máxima fluidez
+            const displayLimit = Math.min(filteredData.length, 250);
+            const fragment = document.createDocumentFragment();
+
+            for (let i = 0; i < displayLimit; i++) {
+                const item = filteredData[i];
+                const li = document.createElement('li');
+                li.setAttribute('data-index', i);
+                li.className = 'result-item px-4 py-3.5 hover:bg-brand-50/70 dark:hover:bg-slate-700/60 cursor-pointer transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-l-4 border-transparent';
+
+                li.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 shrink-0" title="Código do Fornecedor">
+                            Forn: <strong class="ml-1 text-brand-700 dark:text-brand-300">${highlightMatch(escapeHTML(item.supplier), query)}</strong>
+                        </span>
+                        <span class="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">
+                            ${highlightMatch(escapeHTML(item.description), query)}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800" title="Código Promax">
+                            Promax: <strong class="ml-1">${highlightMatch(escapeHTML(item.promax), query)}</strong>
+                        </span>
+                    </div>
+                `;
+                fragment.appendChild(li);
+            }
+
+            resultsList.appendChild(fragment);
+
+            // Destaca automaticamente o primeiro resultado no painel superior
+            selectItem(0, false);
+        }
+
+        // Atualiza o Card de Destaque com o item selecionado
+        function selectItem(index, animate = true) {
+            if (index < 0 || index >= filteredData.length) return;
+
+            selectedIndex = index;
+            const item = filteredData[index];
+
+            cardSupplier.textContent = item.supplier || '-';
+            cardDesc.textContent = item.description || '-';
+            cardPromax.textContent = item.promax || '-';
+
+            if (animate) {
+                mainCardContainer.classList.remove('card-pulse');
+                void mainCardContainer.offsetWidth; // Reinicia a animação CSS
+                mainCardContainer.classList.add('card-pulse');
+            }
+
+            // Atualiza a marcação visual do item selecionado na lista
+            const items = resultsList.querySelectorAll('li.result-item');
+            items.forEach((el, idx) => {
+                if (idx === index) {
+                    el.classList.add('bg-brand-50', 'dark:bg-slate-700/80', 'border-brand-600', 'dark:border-brand-400');
+                    el.classList.remove('border-transparent');
+                } else {
+                    el.classList.remove('bg-brand-50', 'dark:bg-slate-700/80', 'border-brand-600', 'dark:border-brand-400');
+                    el.classList.add('border-transparent');
+                }
+            });
+        }
+
+        // Escapa caracteres HTML para segurança
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Destaca o termo pesquisado na lista de resultados
+        function highlightMatch(text, query) {
+            if (!query || !text) return text || '-';
+            const escapedQuery = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (!escapedQuery) return text;
+            const regex = new RegExp(`(${escapedQuery})`, 'gi');
+            return text.replace(regex, '<span class="bg-yellow-200 dark:bg-yellow-500/30 text-yellow-900 dark:text-yellow-200 px-0.5 rounded">$1</span>');
+        }
+
+        // Limpa o campo de busca
+        function clearSearch() {
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            filteredData = [...productData];
+            renderResults('');
+            searchInput.focus();
+        }
+
+        // Apaga os dados salvos localmente e retorna à tela inicial de importação
+        function resetApp() {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {
+                console.error(e);
+            }
+
+            productData = [];
+            filteredData = [];
+            selectedIndex = 0;
+            fileInput.value = '';
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            resultsList.innerHTML = '';
+            mainCardContainer.classList.add('hidden');
+
+            dataSection.classList.add('hidden');
+            dataSection.classList.remove('flex');
+            uploadSection.classList.remove('hidden');
+
+            showNotification('Selecione outra planilha CSV. Ao recarregar a página, volta a planilha oficial do site.', 'info');
+        }
+
+        // Exibe mensagens de status na interface
+        function showNotification(message, type = 'info') {
+            notificationArea.classList.remove('hidden');
+            
+            let styles = 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800';
+            if (type === 'error') {
+                styles = 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800';
+            } else if (type === 'success') {
+                styles = 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800';
+            }
+
+            notificationMsg.className = `p-4 rounded-xl flex items-center justify-between shadow-sm border ${styles}`;
+            notificationMsg.innerHTML = `
+                <span class="text-sm font-medium">${escapeHTML(message)}</span>
+                <button type="button" onclick="hideNotification()" class="ml-4 opacity-70 hover:opacity-100 focus:outline-none">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            `;
+        }
+
+        function hideNotification() {
+            notificationArea.classList.add('hidden');
+        }
+
+        // Inicia a aplicação após o carregamento completo da página
+        window.onload = function() {
+            init();
+        };
+    </script>
+</body>
+</html>
